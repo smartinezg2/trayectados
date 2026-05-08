@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trayectados</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --mag:#D61E7F; --mag-dk:#C01B72; --ora:#F97316; --mono:'Space Mono',monospace; --sans:'DM Sans',sans-serif; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html,body { width:100%; height:100%; overflow:hidden; background:var(--mag-dk); }
+
+    /* VISTAS */
+    .vista { position:fixed; inset:0; opacity:0; visibility:hidden; transition:opacity 0.5s ease; z-index:1; }
+    .vista.activa   { opacity:1; visibility:visible; z-index:2; }
+    .vista.saliendo { opacity:0; visibility:visible; z-index:1; }
+
+    /* FLECHAS */
+    .arr { position:fixed; top:50%; transform:translateY(-50%); z-index:900; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:18px; color:var(--ora); cursor:pointer; transition:all .2s; user-select:none; }
+    .arr.mag   { background:rgba(255,255,255,.12); box-shadow:none; }
+    .arr.lite  { background:rgba(255,255,255,.92); box-shadow:0 2px 12px rgba(0,0,0,.1); }
+    .arr:hover { transform:translateY(-50%) scale(1.12); }
+    .arr.oculto{ opacity:0; pointer-events:none; }
+    #arr-l { left:14px; } #arr-r { right:14px; }
+
+    /* ═══ VISTA 01 ═══ */
+    #v01 { background:linear-gradient(135deg,var(--mag) 0%,var(--mag-dk) 100%); display:flex; align-items:center; justify-content:center; }
+    .v1-wrap{ text-align:center; max-width:680px; padding:32px; }
+    .v1-tit { font-family:var(--mono); font-size:64px; font-weight:700; font-style:italic; color:#fff; line-height:1.05; margin-bottom:28px; letter-spacing:-1px; }
+    .v1-tag { font-family:var(--sans); font-size:13px; font-weight:300; color:#fff; line-height:1.35; margin-bottom:12px; }
+    .v1-sub { font-family:var(--sans); font-size:11px; color:rgba(255,255,255,.65); line-height:1.35; margin-bottom:56px; }
+    .v1-btn { display:inline-flex; align-items:center; gap:14px; background:var(--ora); color:#fff; font-family:var(--mono); font-weight:700; font-size:10px; text-transform:uppercase; letter-spacing:.05em; padding:16px 40px; border:none; border-radius:50px; cursor:pointer; transition:background .2s,color .2s,transform .2s; }
+    .v1-btn:hover { background:#fff; color:var(--ora); transform:translateY(-2px); }
+
+    /* ═══ VISTA 02 ═══ */
+    #v02 { background:linear-gradient(135deg,var(--mag) 0%,var(--mag-dk) 100%); }
+    .v2-bgn { position:absolute; bottom:-40px; right:-20px; font-family:var(--mono); font-size:300px; font-weight:700; color:rgba(255,255,255,.03); line-height:1; pointer-events:none; user-select:none; }
+    .v2-g   { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr auto; height:100%; position:relative; z-index:1; }
+    .v2-hd  { grid-column:1/-1; display:flex; justify-content:flex-end; padding:28px 48px 0; }
+    .v2-pg  { font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.15em; color:rgba(255,255,255,.3); }
+    .v2-ct  { padding:32px 36px 32px 64px; display:flex; flex-direction:column; justify-content:center; position:relative; }
+    .v2-ct::after { content:''; position:absolute; right:0; top:12%; height:76%; width:1px; background:rgba(255,255,255,.1); }
+    .v2-kk  { font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.14em; color:rgba(255,255,255,.4); margin-bottom:14px; display:flex; align-items:center; gap:10px; }
+    .v2-kk::before { content:''; display:inline-block; width:18px; height:1px; background:var(--ora); }
+    .v2-tit { font-family:var(--mono); font-size:36px; font-weight:700; color:#fff; line-height:1.08; margin-bottom:26px; letter-spacing:-.5px; }
+    .v2-tit span { color:var(--ora); }
+    .v2-p   { font-family:var(--sans); font-size:14px; font-weight:300; line-height:1.7; color:rgba(255,255,255,.85); margin-bottom:14px; max-width:440px; }
+    .v2-p strong { font-weight:500; color:#fff; }
+    .v2-cu  { padding:32px 64px 32px 36px; display:flex; flex-direction:column; justify-content:center; }
+    .v2-ck  { font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.14em; color:rgba(255,255,255,.4); margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+    .v2-ck::before { content:''; display:inline-block; width:18px; height:1px; background:var(--ora); }
+    .v2-ug  { display:grid; grid-template-columns:repeat(5,1fr); gap:7px; }
+    .v2-card{ background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:5px; padding:9px 7px; text-align:center; transition:all .18s; position:relative; overflow:hidden; }
+    .v2-card:hover { background:rgba(255,255,255,.14); transform:translateY(-2px); }
+    .v2-cb  { position:absolute; top:0; left:0; right:0; height:2px; }
+    .v2-uid { font-family:var(--mono); font-weight:700; font-size:10px; color:#fff; margin-bottom:3px; }
+    .v2-bn  { font-family:var(--sans); font-size:7px; color:rgba(255,255,255,.45); line-height:1.3; margin-bottom:4px; }
+    .v2-md  { display:inline-block; width:5px; height:5px; border-radius:50%; margin-bottom:2px; }
+    .v2-tm  { font-family:var(--mono); font-size:7px; color:rgba(255,255,255,.35); }
+    .v2-ley { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .v2-li  { display:flex; align-items:center; gap:5px; font-family:var(--mono); font-size:7px; text-transform:uppercase; color:rgba(255,255,255,.4); }
+    .v2-ld  { width:6px; height:6px; border-radius:50%; }
+    .v2-ft  { grid-column:1/-1; height:3px; background:linear-gradient(to right,#D4006A,#F97316,#FF3DA6,#0EA5E9,#22C55E,#D4006A); }
+
+    /* ═══ VISTA 03 — LA BOGOTÁ QUE CONOCEMOS ═══ */
+    #v03 { background:#e8e8e4; }
+    #v03mapa { width:100%; height:100%; }
+
+    /* Panel flotante magenta */
+    #v3panel {
+      position:absolute; top:28px; left:28px; width:270px;
+      background:var(--mag); border-radius:10px; padding:22px 20px;
+      z-index:400; box-shadow:0 8px 32px rgba(214,30,127,.35);
+    }
+    .v3-pg  { font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.14em; color:rgba(255,255,255,.4); margin-bottom:10px; }
+    .v3-tit { font-family:var(--mono); font-size:16px; font-weight:700; color:#fff; line-height:1.2; margin-bottom:18px; }
+    .v3-tit span { color:rgba(255,255,255,.45); }
+    .v3-div { height:1px; background:rgba(255,255,255,.15); margin-bottom:14px; }
+    .v3-lbl { font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.12em; color:rgba(255,255,255,.4); margin-bottom:10px; }
+    .v3-chips { display:flex; flex-direction:column; gap:6px; }
+    .v3-chip { display:flex; align-items:center; gap:10px; padding:10px 13px; border-radius:6px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.07); cursor:pointer; transition:all .18s; user-select:none; }
+    .v3-chip:hover { background:rgba(255,255,255,.15); border-color:rgba(255,255,255,.35); }
+    .v3-chip.on    { background:rgba(255,255,255,.22); border-color:rgba(255,255,255,.5); }
+    .v3-cd  { width:8px; height:8px; border-radius:50%; flex-shrink:0; transition:opacity .18s; }
+    .v3-chip:not(.on) .v3-cd { opacity:.3; }
+    .v3-ct  { font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:rgba(255,255,255,.85); flex:1; }
+    .v3-chip:not(.on) .v3-ct { color:rgba(255,255,255,.4); }
+    .v3-tog { width:24px; height:13px; border-radius:7px; background:rgba(255,255,255,.2); position:relative; flex-shrink:0; transition:background .18s; }
+    .v3-tog::after { content:''; position:absolute; width:9px; height:9px; border-radius:50%; background:#fff; top:2px; left:2px; transition:left .18s; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+    .v3-chip.on .v3-tog { background:rgba(255,255,255,.5); }
+    .v3-chip.on .v3-tog::after { left:13px; }
+
+    /* Barra usuarios */
+    #v3ubar { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.96); border-radius:40px; border:1px solid rgba(0,0,0,.07); padding:7px 14px; display:flex; align-items:center; gap:5px; z-index:400; box-shadow:0 4px 24px rgba(0,0,0,.1); max-width:calc(100vw - 340px); overflow-x:auto; scrollbar-width:none; }
+    #v3ubar::-webkit-scrollbar { display:none; }
+    .ub-lbl { font-family:var(--mono); font-size:7px; text-transform:uppercase; letter-spacing:.1em; color:#bbb; white-space:nowrap; margin-right:4px; flex-shrink:0; }
+    .ub-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:20px; border:1.5px solid; font-family:var(--mono); font-size:8px; white-space:nowrap; flex-shrink:0; cursor:pointer; transition:all .18s; background:#fff; }
+    .ub-chip:hover { transform:translateY(-2px); }
+    .ub-chip.on { color:#fff!important; border-color:transparent!important; }
+    .ub-dot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+
+    /* ═══ VISTA 04 — LOS TRAYECTOS ═══ */
+    #v04 { background:#e8e8e4; }
+    #v04mapa { width:100%; height:100%; }
+
+    /* Panel izq */
+    #v4pizq { position:absolute; top:24px; left:24px; width:248px; background:#fff; border-radius:12px; box-shadow:0 8px 32px rgba(0,0,0,.12); z-index:400; border:1px solid rgba(0,0,0,.06); overflow:hidden; }
+    .v4phd  { background:var(--mag); padding:13px 16px; }
+    .v4ppg  { font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.14em; color:rgba(255,255,255,.5); margin-bottom:3px; }
+    .v4ptit { font-family:var(--mono); font-size:14px; font-weight:700; color:#fff; line-height:1.2; }
+    .v4ptit span { color:rgba(255,255,255,.5); }
+    .v4pbd  { padding:12px 14px; }
+    .v4plbl { font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.12em; color:#aaa; margin-bottom:8px; }
+    .v4mi   { display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:7px; cursor:pointer; border:1.5px solid #eee; margin-bottom:4px; transition:border-color .18s; }
+    .v4mi.on { border-color:var(--mc); }
+    .v4mb   { width:24px; height:4px; border-radius:2px; flex-shrink:0; }
+    .v4min  { flex:1; }
+    .v4mn   { font-family:var(--sans); font-size:12px; font-weight:500; color:#111; }
+    .v4ms   { font-family:var(--mono); font-size:8px; color:#bbb; margin-top:1px; }
+    .v4mbul { width:16px; height:16px; border-radius:50%; border:1.5px solid #ddd; flex-shrink:0; transition:all .18s; }
+    .v4mi.on .v4mbul { border-color:var(--mc); background:var(--mc); }
+    .v4mi.on .v4mbul::after { content:''; display:block; width:6px; height:6px; border-radius:50%; background:#fff; margin:4px auto; }
+    .v4sep  { height:1px; background:#f0f0f0; margin:10px 0; }
+    #v4btn  { width:100%; padding:10px; border:none; border-radius:7px; background:var(--ora); color:#fff; font-family:var(--mono); font-weight:700; font-size:9px; text-transform:uppercase; letter-spacing:.06em; cursor:pointer; display:block; margin-bottom:8px; }
+    #v4pw   { height:3px; background:#f0f0f0; border-radius:2px; overflow:hidden; }
+    #v4pb   { height:100%; background:var(--ora); width:0%; }
+
+    /* Panel der */
+    #v4pder { position:absolute; top:24px; right:24px; width:248px; background:#fff; border-radius:12px; box-shadow:0 8px 32px rgba(0,0,0,.12); z-index:400; border:1px solid rgba(0,0,0,.06); padding:14px; }
+    .v4tlbl { font-family:var(--mono); font-size:8px; text-transform:uppercase; letter-spacing:.12em; color:#aaa; margin-bottom:10px; }
+    .v4trow { display:flex; align-items:center; gap:6px; margin-bottom:5px; cursor:pointer; padding:3px 4px; border-radius:4px; }
+    .v4trow:hover { background:rgba(0,0,0,.04); }
+    .v4trow.dim { opacity:.2; }
+    .v4tid  { font-family:var(--mono); font-size:8px; font-weight:700; width:26px; flex-shrink:0; }
+    .v4twrp { flex:1; height:6px; background:#f0f0f0; border-radius:3px; overflow:hidden; }
+    .v4tbar { height:100%; border-radius:3px; }
+    .v4tval { font-family:var(--mono); font-size:8px; color:#888; width:28px; text-align:right; flex-shrink:0; }
+
+    /* Tooltip de mapa */
+    .ctt { background:#111!important; border:none!important; border-radius:4px!important; color:#fff!important; font-family:var(--sans)!important; font-size:11px!important; padding:5px 9px!important; }
+    .ctt::before { display:none!important; }
+    .leaflet-popup-content-wrapper { border-radius:6px!important; border:none!important; box-shadow:0 4px 16px rgba(0,0,0,.15)!important; }
+  </style>
+</head>
+<body>
+
+  <div class="arr mag oculto" id="arr-l">←</div>
+  <div class="arr mag"        id="arr-r">→</div>
+
+  <!-- ═══ VISTA 01 ═══ -->
+  <div class="vista activa" id="v01">
+    <div class="v1-wrap">
+      <h1 class="v1-tit">TRAYECTADOS</h1>
+      <p class="v1-tag">Bogotá no es una sola ciudad.<br><strong>Es tantas como personas la recorren.</strong></p>
+      <p class="v1-sub">Una cartografía emocional que visualiza cómo el cuerpo,<br>el tiempo y el medio de transporte transforman<br>la experiencia de habitar la ciudad.</p>
+      <button class="v1-btn" id="v1cta">Empecemos el recorrido →</button>
+    </div>
+  </div>
+
+  <!-- ═══ VISTA 02 ═══ -->
+  <div class="vista" id="v02">
+    <div class="v2-bgn">02</div>
+    <div class="v2-g">
+      <div class="v2-hd"><span class="v2-pg">02 / 04</span></div>
+      <div class="v2-ct">
+        <div class="v2-kk">Contexto del proyecto</div>
+        <h1 class="v2-tit">¿Qué es<br><span>Trayectados?</span></h1>
+        <p class="v2-p"><em>Trayectados</em> es un proyecto de investigación-creación que visualiza cómo el cuerpo, el tiempo y el medio de transporte transforma la experiencia de habitar Bogotá.</p>
+        <p class="v2-p">Quince personas reales hacen su recorrido diario hacia la Universidad de los Andes. <strong>Todos llegan al mismo lugar. Ninguno vive la misma ciudad.</strong></p>
+        <p class="v2-p">Este proyecto combina datos biométricos con relatos cualitativos para revelar que la experiencia urbana no es la propiedad de un lugar, sino el producto de un encuentro situado.</p>
+      </div>
+      <div class="v2-cu">
+        <div class="v2-ck">15 participantes · diferentes localidades</div>
+        <div class="v2-ug" id="v2ugrid"></div>
+        <div class="v2-ley">
+          <div class="v2-li"><div class="v2-ld" style="background:#D4006A"></div>TransMilenio</div>
+          <div class="v2-li"><div class="v2-ld" style="background:#FF3DA6"></div>SITP + TM</div>
+          <div class="v2-li"><div class="v2-ld" style="background:#0EA5E9"></div>SITP</div>
+          <div class="v2-li"><div class="v2-ld" style="background:#F97316"></div>Carro</div>
+          <div class="v2-li"><div class="v2-ld" style="background:#22C55E"></div>Bicicleta</div>
+        </div>
+      </div>
+      <div class="v2-ft"></div>
+    </div>
+  </div>
+
+  <!-- ═══ VISTA 03 — LA BOGOTÁ QUE CONOCEMOS ═══ -->
+  <div class="vista" id="v03">
+    <div id="v03mapa"></div>
+    <div id="v3panel">
+      <div class="v3-pg">03 / 04</div>
+      <div class="v3-tit">La Bogotá<br><span>que conocemos</span></div>
+      <div class="v3-div"></div>
+      <div class="v3-lbl">Capas activas</div>
+      <div class="v3-chips">
+        <div class="v3-chip on"  data-c="cerros"        id="ch-cerros"><div class="v3-cd" style="background:#0891B2"></div><span class="v3-ct">Cerros</span><div class="v3-tog"></div></div>
+        <div class="v3-chip on"  data-c="uniandes"      id="ch-uniandes"><div class="v3-cd" style="background:#EAB308"></div><span class="v3-ct">Destino · Uniandes</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="tm"            id="ch-tm"><div class="v3-cd" style="background:#D4006A"></div><span class="v3-ct">Troncales TM</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="ciclovias"     id="ch-ciclovias"><div class="v3-cd" style="background:#22C55E"></div><span class="v3-ct">Ciclovías</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="origenes"      id="ch-origenes"><div class="v3-cd" style="background:#F97316"></div><span class="v3-ct">Orígenes (15)</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="parques"       id="ch-parques"><div class="v3-cd" style="background:#F43F5E"></div><span class="v3-ct">Parques</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="universidades" id="ch-univ"><div class="v3-cd" style="background:#818CF8"></div><span class="v3-ct">Universidades</span><div class="v3-tog"></div></div>
+        <div class="v3-chip"     data-c="localidades"   id="ch-loc"><div class="v3-cd" style="background:#94A3B8"></div><span class="v3-ct">Localidades</span><div class="v3-tog"></div></div>
+      </div>
+    </div>
+    <div id="v3ubar"><span class="ub-lbl">Participantes —</span></div>
+  </div>
+
+  <!-- ═══ VISTA 04 — LOS TRAYECTOS ═══ -->
+  <div class="vista" id="v04">
+    <div id="v04mapa"></div>
+    <div id="v4pizq">
+      <div class="v4phd"><div class="v4ppg">04 / 04</div><div class="v4ptit">Los trayectos <span>de Bogotá</span></div></div>
+      <div class="v4pbd">
+        <div class="v4plbl">Medios de transporte</div>
+        <div id="v4mlista"></div>
+        <div class="v4sep"></div>
+        <button id="v4btn">Iniciar trayectos</button>
+        <div id="v4pw"><div id="v4pb"></div></div>
+      </div>
+    </div>
+    <div id="v4pder">
+      <div class="v4tlbl">Comparacion de tiempos</div>
+      <div id="v4tlista"></div>
+    </div>
+  </div>
+
+<script>
+/* ══ DATOS COMPARTIDOS ══ */
+var US = [
+  {id:'U01',b:'Suba',           m:'SITP + TM', c:'#FF3DA6',lat:4.7598,lng:-74.0811,t:50,pi:92,  ruta:[[4.7598,-74.0811],[4.7450,-74.0860],[4.7200,-74.0900],[4.6900,-74.0900],[4.6580,-74.0900],[4.6350,-74.0840],[4.6200,-74.0750],[4.6012,-74.0657]]},
+  {id:'U02',b:'Suba',           m:'Carro',      c:'#F97316',lat:4.7214,lng:-74.0801,t:65,pi:72,  ruta:[[4.7214,-74.0801],[4.7100,-74.0820],[4.6900,-74.0800],[4.6700,-74.0760],[4.6500,-74.0720],[4.6300,-74.0690],[4.6012,-74.0657]]},
+  {id:'U03',b:'La Candelaria',  m:'Carro',      c:'#FB923C',lat:4.5966,lng:-74.0684,t:35,pi:74,  ruta:[[4.5966,-74.0684],[4.5980,-74.0672],[4.6000,-74.0660],[4.6012,-74.0657]]},
+  {id:'U04',b:'Suba',           m:'TM',         c:'#D4006A',lat:4.7640,lng:-74.1080,t:45,pi:88,  ruta:[[4.7640,-74.1080],[4.7500,-74.1040],[4.7200,-74.0950],[4.6900,-74.0900],[4.6580,-74.0900],[4.6350,-74.0840],[4.6200,-74.0750],[4.6012,-74.0657]]},
+  {id:'U05',b:'Usaquen',        m:'Carro',      c:'#C2410C',lat:4.7287,lng:-74.0450,t:28,pi:68,  ruta:[[4.7287,-74.0450],[4.7100,-74.0470],[4.6900,-74.0480],[4.6700,-74.0500],[4.6500,-74.0540],[4.6300,-74.0590],[4.6012,-74.0657]]},
+  {id:'U06',b:'Suba occ.',      m:'SITP + TM',  c:'#E91E8C',lat:4.7010,lng:-74.1150,t:65,pi:90,  ruta:[[4.7010,-74.1150],[4.6900,-74.1050],[4.6700,-74.0950],[4.6580,-74.0900],[4.6350,-74.0840],[4.6200,-74.0750],[4.6012,-74.0657]]},
+  {id:'U07',b:'Teusaquillo',    m:'Bicicleta',  c:'#22C55E',lat:4.6344,lng:-74.0803,t:18,pi:98,  ruta:[[4.6344,-74.0803],[4.6300,-74.0780],[4.6200,-74.0740],[4.6150,-74.0710],[4.6100,-74.0685],[4.6012,-74.0657]]},
+  {id:'U08',b:'Usaquen',        m:'TM',         c:'#9D0060',lat:4.7018,lng:-74.0451,t:42,pi:92,  ruta:[[4.7018,-74.0451],[4.6900,-74.0470],[4.6700,-74.0500],[4.6580,-74.0580],[4.6400,-74.0620],[4.6200,-74.0645],[4.6012,-74.0657]]},
+  {id:'U09',b:'Rosales',        m:'TM',         c:'#BE185D',lat:4.6665,lng:-74.0508,t:38,pi:86,  ruta:[[4.6665,-74.0508],[4.6580,-74.0550],[4.6450,-74.0590],[4.6300,-74.0625],[4.6200,-74.0645],[4.6012,-74.0657]]},
+  {id:'U10',b:'Chico',          m:'SITP',       c:'#0EA5E9',lat:4.6783,lng:-74.0522,t:45,pi:85,  ruta:[[4.6783,-74.0522],[4.6700,-74.0530],[4.6580,-74.0545],[4.6450,-74.0570],[4.6300,-74.0610],[4.6150,-74.0640],[4.6012,-74.0657]]},
+  {id:'U11',b:'Barrios Unidos',  m:'Carro',     c:'#EA580C',lat:4.6580,lng:-74.0730,t:32,pi:80,  ruta:[[4.6580,-74.0730],[4.6500,-74.0710],[4.6400,-74.0690],[4.6300,-74.0675],[4.6200,-74.0665],[4.6012,-74.0657]]},
+  {id:'U12',b:'Chico',          m:'SITP',       c:'#0284C7',lat:4.6742,lng:-74.0510,t:50,pi:86,  ruta:[[4.6742,-74.0510],[4.6650,-74.0525],[4.6550,-74.0540],[4.6400,-74.0575],[4.6200,-74.0630],[4.6012,-74.0657]]},
+  {id:'U13',b:'Usaquen',        m:'SITP',       c:'#38BDF8',lat:4.7076,lng:-74.0521,t:52,pi:95,  ruta:[[4.7076,-74.0521],[4.6950,-74.0528],[4.6800,-74.0525],[4.6600,-74.0530],[4.6400,-74.0565],[4.6200,-74.0620],[4.6012,-74.0657]]},
+  {id:'U14',b:'La Candelaria',  m:'Bicicleta',  c:'#16A34A',lat:4.6302,lng:-74.0642,t:25,pi:110, ruta:[[4.6302,-74.0642],[4.6250,-74.0650],[4.6200,-74.0655],[4.6100,-74.0660],[4.6012,-74.0657]]},
+  {id:'U15',b:'La Soledad',     m:'Bicicleta',  c:'#4ADE80',lat:4.6505,lng:-74.0653,t:20,pi:102, ruta:[[4.6505,-74.0653],[4.6400,-74.0655],[4.6300,-74.0657],[4.6200,-74.0658],[4.6100,-74.0660],[4.6012,-74.0657]]},
+];
+var MEDIOS=[{key:'TM',label:'TransMilenio',color:'#D4006A'},{key:'SITP + TM',label:'SITP + TM',color:'#FF3DA6'},{key:'SITP',label:'SITP',color:'#0EA5E9'},{key:'Carro',label:'Carro particular',color:'#F97316'},{key:'Bicicleta',label:'Bicicleta',color:'#22C55E'}];
+
+/* ── POBLAR V02 ── */
+var ugrid=document.getElementById('v2ugrid');
+US.forEach(function(u){ ugrid.insertAdjacentHTML('beforeend','<div class="v2-card"><div class="v2-cb" style="background:'+u.c+'"></div><div class="v2-uid">'+u.id+'</div><div class="v2-bn">'+u.b+'</div><div class="v2-md" style="background:'+u.c+'"></div><div class="v2-tm">'+u.t+'m</div></div>'); });
+
+/* ══ VISTA 03 — MAPA BASE ══ */
+var v3M=null, v3LG=null, v3Capas={};
+
+function initV3() {
+  if(v3M){ v3M.invalidateSize(); return; }
+  v3M=L.map('v03mapa',{center:[4.6700,-74.0789],zoom:12,zoomControl:false,attributionControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(v3M);
+  L.control.zoom({position:'bottomright'}).addTo(v3M);
+
+  /* Cerros */
+  v3Capas.cerros=L.layerGroup();
+  L.circleMarker([4.6053,-74.0556],{radius:7,fillColor:'#0891B2',color:'#fff',weight:2,fillOpacity:.9}).bindTooltip('Monserrate',{className:'ctt',direction:'right'}).addTo(v3Capas.cerros);
+  L.polyline([[4.8100,-74.0420],[4.7700,-74.0350],[4.7300,-74.0390],[4.7000,-74.0410],[4.6700,-74.0480],[4.6300,-74.0570],[4.6100,-74.0550],[4.5800,-74.0560]],{color:'#0891B2',weight:3,opacity:.55,dashArray:'6,8'}).bindTooltip('Cerros Orientales',{className:'ctt'}).addTo(v3Capas.cerros);
+  v3Capas.cerros.addTo(v3M);
+
+  /* Uniandes */
+  v3Capas.uniandes=L.layerGroup();
+  L.marker([4.6012,-74.0657],{icon:L.divIcon({html:'<div style="width:16px;height:16px;background:#EAB308;border:3px solid #fff;border-radius:3px;transform:rotate(45deg);box-shadow:0 2px 8px rgba(234,179,8,.5)"></div>',className:'',iconSize:[16,16],iconAnchor:[8,8]})}).bindTooltip('U. de los Andes',{className:'ctt',direction:'right'}).addTo(v3Capas.uniandes);
+  v3Capas.uniandes.addTo(v3M);
+
+  /* TM */
+  v3Capas.tm=L.layerGroup();
+  [{c:[[4.7300,-74.0640],[4.6400,-74.0640],[4.5900,-74.0720]],n:'Troncal Caracas'},{c:[[4.7200,-74.0900],[4.6000,-74.0900]],n:'Troncal NQS'},{c:[[4.7100,-74.1300],[4.7100,-74.0640]],n:'Troncal Calle 80'},{c:[[4.6580,-74.1100],[4.6580,-74.0500]],n:'Troncal Calle 26'},{c:[[4.8000,-74.0480],[4.6600,-74.0480]],n:'Autopista Norte'}].forEach(function(t){L.polyline(t.c,{color:'#fff',weight:6,opacity:.8}).addTo(v3Capas.tm);L.polyline(t.c,{color:'#D4006A',weight:4,opacity:.85}).bindTooltip(t.n,{className:'ctt'}).addTo(v3Capas.tm);});
+
+  /* Ciclovías */
+  v3Capas.ciclovias=L.layerGroup();
+  [{c:[[4.7200,-74.0480],[4.6300,-74.0480]],n:'Ciclovía Carrera 7'},{c:[[4.6580,-74.1100],[4.6580,-74.0500]],n:'Ciclovía Calle 26'},{c:[[4.7100,-74.0900],[4.6200,-74.0900]],n:'Ciclorruta NQS'},{c:[[4.6750,-74.0420],[4.6600,-74.0500]],n:'Ciclovía El Virrey'}].forEach(function(c){L.polyline(c.c,{color:'#22C55E',weight:2.5,opacity:.85,dashArray:'8,5'}).bindTooltip(c.n,{className:'ctt'}).addTo(v3Capas.ciclovias);});
+
+  /* Orígenes */
+  v3Capas.origenes=L.layerGroup();
+  US.forEach(function(u){
+    L.marker([u.lat,u.lng],{icon:L.divIcon({html:'<div style="width:11px;height:11px;background:'+u.c+';border:2px solid #fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.25)"></div>',className:'',iconSize:[11,11],iconAnchor:[5.5,5.5]})}).bindTooltip(u.id+' · '+u.b,{className:'ctt',direction:'right'}).bindPopup('<b style="color:'+u.c+'">'+u.id+'</b><br>'+u.b+'<br>'+u.m+'<br><b>'+u.t+' min</b>').addTo(v3Capas.origenes);
+  });
+
+  /* Parques */
+  v3Capas.parques=L.layerGroup();
+  [{lat:4.6580,lng:-74.0980,n:'Simón Bolívar'},{lat:4.6740,lng:-74.0430,n:'El Virrey'},{lat:4.6860,lng:-74.0700,n:'Parque Nacional'},{lat:4.7100,lng:-74.0480,n:'Parque 93'},{lat:4.6480,lng:-74.0720,n:'Independencia'},{lat:4.6300,lng:-74.0810,n:'El Salitre'}].forEach(function(p){L.circleMarker([p.lat,p.lng],{radius:6,fillColor:'#F43F5E',color:'#fff',weight:2,fillOpacity:.85}).bindTooltip(p.n,{className:'ctt'}).addTo(v3Capas.parques);});
+
+  /* Universidades */
+  v3Capas.universidades=L.layerGroup();
+  [{lat:4.6100,lng:-74.0720,n:'U. Nacional'},{lat:4.6280,lng:-74.0640,n:'U. Externado'},{lat:4.7018,lng:-74.0451,n:'U. del Bosque'},{lat:4.6580,lng:-74.0900,n:'U. La Salle'},{lat:4.7186,lng:-74.0360,n:'U. Javeriana'},{lat:4.6520,lng:-74.0750,n:'U. Distrital'}].forEach(function(u){L.circleMarker([u.lat,u.lng],{radius:5,fillColor:'#818CF8',color:'#fff',weight:2,fillOpacity:.85}).bindTooltip(u.n,{className:'ctt'}).addTo(v3Capas.universidades);});
+
+  /* Localidades */
+  v3Capas.localidades=L.layerGroup();
+  [{lat:4.7400,lng:-74.0900,n:'Suba',r:5500},{lat:4.7400,lng:-74.0440,n:'Usaquén',r:4200},{lat:4.6650,lng:-74.0530,n:'Chapinero',r:2800},{lat:4.6720,lng:-74.0780,n:'Barrios Unidos',r:2200},{lat:4.6430,lng:-74.0760,n:'Teusaquillo',r:2500},{lat:4.6020,lng:-74.0720,n:'La Candelaria',r:1400},{lat:4.6580,lng:-74.1100,n:'Engativá',r:4000},{lat:4.6200,lng:-74.1200,n:'Kennedy',r:4500}].forEach(function(l){
+    L.circle([l.lat,l.lng],{radius:l.r,color:'#94A3B8',weight:1.5,fillColor:'#94A3B8',fillOpacity:.07,dashArray:'4,6'}).bindTooltip(l.n,{className:'ctt'}).addTo(v3Capas.localidades);
+    L.marker([l.lat,l.lng],{icon:L.divIcon({html:'<div style="font-family:\'Space Mono\',monospace;font-size:8px;color:#94A3B8;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap">'+l.n+'</div>',className:'',iconAnchor:[40,6]}),interactive:false}).addTo(v3Capas.localidades);
+  });
+
+  /* Chips toggle */
+  document.querySelectorAll('.v3-chip').forEach(function(chip){
+    chip.addEventListener('click',function(){
+      var key=chip.dataset.c;
+      var on=chip.classList.toggle('on');
+      if(!v3Capas[key]) return;
+      on ? v3Capas[key].addTo(v3M) : v3M.removeLayer(v3Capas[key]);
+    });
+  });
+
+  /* Barra usuarios */
+  var ubar=document.getElementById('v3ubar');
+  US.forEach(function(u){
+    var chip=document.createElement('div');
+    chip.className='ub-chip';
+    chip.style.color=u.c; chip.style.borderColor=u.c+'88';
+    chip.innerHTML='<div class="ub-dot" style="background:'+u.c+'"></div><span>'+u.id+'</span><span style="opacity:.5;font-size:7px">'+u.t+'m</span>';
+    chip.addEventListener('click',function(){
+      var yaOn=chip.classList.contains('on');
+      document.querySelectorAll('.ub-chip').forEach(function(c){
+        c.classList.remove('on');
+        var f=US.find(function(x){ return c.querySelectorAll('span')[0].textContent===x.id; });
+        if(f){ c.style.backgroundColor=''; c.style.color=f.c; c.style.borderColor=f.c+'88'; }
+      });
+      if(yaOn){ v3M.flyTo([4.6700,-74.0789],12,{duration:1}); }
+      else {
+        var orBtn=document.getElementById('ch-origenes');
+        if(!orBtn.classList.contains('on')){ orBtn.classList.add('on'); v3Capas.origenes.addTo(v3M); }
+        chip.classList.add('on'); chip.style.backgroundColor=u.c; chip.style.color='#fff'; chip.style.borderColor='transparent';
+        v3M.flyTo([u.lat,u.lng],15,{duration:1});
+      }
+    });
+    ubar.appendChild(chip);
+  });
+}
+
+/* ══ VISTA 04 — TRAYECTOS ══ */
+var v4M=null, v4LG=null, v4Raf=null, v4On={}, v4Animando=false;
+
+function initV4(){
+  if(v4M){ v4M.invalidateSize(); return; }
+  v4M=L.map('v04mapa',{center:[4.6700,-74.0789],zoom:12,zoomControl:false,attributionControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(v4M);
+  L.control.zoom({position:'bottomright'}).addTo(v4M);
+  L.marker([4.6012,-74.0657],{icon:L.divIcon({html:'<div style="width:16px;height:16px;background:#EAB308;border:3px solid #fff;border-radius:3px;transform:rotate(45deg);box-shadow:0 2px 8px rgba(234,179,8,.5)"></div>',className:'',iconSize:[16,16],iconAnchor:[8,8]})}).bindTooltip('U. de los Andes',{className:'ctt',direction:'right'}).addTo(v4M);
+  v4LG=L.layerGroup().addTo(v4M);
+  buildV4();
+}
+
+function buildV4(){
+  var ml=document.getElementById('v4mlista');
+  if(ml.children.length>0) return;
+  MEDIOS.forEach(function(med){
+    var cnt=US.filter(function(u){return u.m===med.key;}).length;
+    var el=document.createElement('div'); el.className='v4mi'; el.style.setProperty('--mc',med.color);
+    el.innerHTML='<div class="v4mb" style="background:'+med.color+'"></div><div class="v4min"><div class="v4mn">'+med.label+'</div><div class="v4ms">'+cnt+' usuario'+(cnt>1?'s':'')+' &middot; '+Math.round(cnt/15*100)+'%</div></div><div class="v4mbul"></div>';
+    el.addEventListener('click',function(){
+      if(v4On[med.key]){delete v4On[med.key];el.classList.remove('on');}else{v4On[med.key]=true;el.classList.add('on');}
+      v4M.setView([4.6700,-74.0789],12,{animate:true}); v4Dibujar(); v4Dim();
+    });
+    ml.appendChild(el);
+  });
+  var tl=document.getElementById('v4tlista');
+  var maxT=US.reduce(function(m,u){return u.t>m?u.t:m;},0);
+  US.slice().sort(function(a,b){return b.t-a.t;}).forEach(function(u){
+    var row=document.createElement('div'); row.className='v4trow'; row.dataset.uid=u.id;
+    row.innerHTML='<div class="v4tid" style="color:'+u.c+'">'+u.id+'</div><div class="v4twrp"><div class="v4tbar" style="width:'+Math.round(u.t/maxT*100)+'%;background:'+u.c+'"></div></div><div class="v4tval">'+u.t+'m</div>';
+    row.addEventListener('mouseenter',function(){v4Hl(u.id);}); row.addEventListener('mouseleave',function(){v4Hl(null);}); row.addEventListener('click',function(){v4M.setView([u.lat,u.lng],14,{animate:true});});
+    tl.appendChild(row);
+  });
+  document.getElementById('v4btn').addEventListener('click',function(){
+    var btn=this, pb=document.getElementById('v4pb');
+    if(v4Raf||v4Animando){if(v4Raf){cancelAnimationFrame(v4Raf);v4Raf=null;}v4Animando=false;v4LG.clearLayers();btn.textContent='Iniciar trayectos';pb.style.width='0%';return;}
+    if(Object.keys(v4On).length===0){var items=document.querySelectorAll('.v4mi');MEDIOS.forEach(function(med,i){v4On[med.key]=true;if(items[i])items[i].classList.add('on');});v4Dim();}
+    var subset=US.filter(function(u){return!!v4On[u.m];}); if(!subset.length) return;
+    v4Animando=true; btn.textContent='Detener'; pb.style.width='0%';
+    v4LG.clearLayers();
+    var state={};
+    subset.forEach(function(u){
+      var pl=L.polyline([u.ruta[0],u.ruta[0]],{color:u.c,weight:2+(u.pi/100)*2,opacity:.85,lineJoin:'round',lineCap:'round'});
+      pl.bindPopup('<b style="color:'+u.c+'">'+u.id+' &mdash; '+u.b+'</b><br>'+u.m+'<br><b>'+u.t+' min</b>');
+      pl.on('mouseover',function(){v4Hl(u.id);}); pl.on('mouseout',function(){v4Hl(null);});
+      v4LG.addLayer(pl); v4LG.addLayer(L.circleMarker([u.lat,u.lng],{radius:5,fillColor:u.c,color:'#fff',weight:2,fillOpacity:1}));
+      state[u.id]={pl:pl,ruta:u.ruta};
+    });
+    var DUR=2200,t0=performance.now();
+    function paso(now){
+      var p=Math.min((now-t0)/DUR,1); pb.style.width=(p*100)+'%';
+      subset.forEach(function(u){var s=state[u.id],r=s.ruta,n=r.length,x=p*(n-1),f=Math.floor(x),fr=x-f,pts=[];for(var i=0;i<=f;i++)pts.push(r[i]);if(f<n-1)pts.push([r[f][0]+(r[f+1][0]-r[f][0])*fr,r[f][1]+(r[f+1][1]-r[f][1])*fr]);s.pl.setLatLngs(pts);});
+      if(p<1){v4Raf=requestAnimationFrame(paso);}else{v4Raf=null;v4Animando=false;btn.textContent='Reiniciar';pb.style.width='0%';}
+    }
+    v4Raf=requestAnimationFrame(paso);
+  });
+}
+
+function v4Dibujar(){if(v4Raf)return;v4LG.clearLayers();US.forEach(function(u){if(!v4On[u.m])return;var pl=L.polyline(u.ruta,{color:u.c,weight:2+(u.pi/100)*2,opacity:.8,lineJoin:'round',lineCap:'round'});pl.bindPopup('<b style="color:'+u.c+'">'+u.id+' &mdash; '+u.b+'</b><br>'+u.m+'<br><b>'+u.t+' min</b>');pl.on('mouseover',function(){v4Hl(u.id);});pl.on('mouseout',function(){v4Hl(null);});v4LG.addLayer(pl);v4LG.addLayer(L.circleMarker([u.lat,u.lng],{radius:5,fillColor:u.c,color:'#fff',weight:2,fillOpacity:1}));});}
+function v4Hl(id){v4LG.eachLayer(function(l){if(l instanceof L.Polyline&&!(l instanceof L.Polygon))l.setStyle({opacity:!id?.8:.12});});if(id){v4LG.eachLayer(function(l){if(l._popup){var c=l._popup.getContent();if(c&&c.indexOf('>'+id+'<')!==-1)l.setStyle({opacity:.9});}});}document.querySelectorAll('.v4trow').forEach(function(r){r.classList.toggle('dim',!!id&&r.dataset.uid!==id);});}
+function v4Dim(){document.querySelectorAll('.v4trow').forEach(function(r){var u=US.find(function(x){return x.id===r.dataset.uid;});r.classList.toggle('dim',!u||!v4On[u.m]);});}
+
+/* ══ NAVEGACIÓN ══ */
+var IDS=['v01','v02','v03','v04'];
+var cur=0, busy=false;
+var arrL=document.getElementById('arr-l'), arrR=document.getElementById('arr-r');
+
+function updateUI(idx){
+  var enMapa=idx>=2;
+  arrL.classList.toggle('oculto',idx===0);
+  arrL.classList.toggle('mag',!enMapa); arrL.classList.toggle('lite',enMapa);
+  arrR.classList.toggle('mag',!enMapa); arrR.classList.toggle('lite',enMapa);
+}
+
+function irA(idx){
+  if(busy||idx===cur||idx<0||idx>3) return;
+  busy=true;
+  var de=document.getElementById(IDS[cur]), a=document.getElementById(IDS[idx]);
+  a.classList.add('activa'); de.classList.remove('activa'); de.classList.add('saliendo');
+  cur=idx; updateUI(cur);
+  if(idx===2) setTimeout(function(){initV3();},100);
+  if(idx===3) setTimeout(function(){initV4();},100);
+  setTimeout(function(){de.classList.remove('saliendo');busy=false;},550);
+}
+
+function siguiente(){irA(cur+1);}
+function anterior(){irA(cur-1);}
+
+document.getElementById('v1cta').addEventListener('click',function(){irA(1);});
+arrL.addEventListener('click',anterior); arrR.addEventListener('click',siguiente);
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')siguiente();if(e.key==='ArrowLeft')anterior();});
+updateUI(0);
+</script>
+</body>
+</html>
